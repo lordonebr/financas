@@ -116,7 +116,7 @@ body.ol h1{color:#fff}body.ol .chip{color:#ffffffb3}body.ol #mb{background:#ffff
 <div class="card" id="kFc"><b>Faturas</b><div class="hint" style="margin:4px 0 8px">Toque em uma fatura para editar as datas. O fechamento só organiza as compras da fatura aberta: faturas antigas não são reorganizadas.</div><div id="kFl"></div><b style="display:block;margin-top:16px">Nova fatura ou ajuste</b><label>Mês da fatura</label><input id="kFm" type="month"><div class="row"><div><label>Fechamento</label><input id="kFf" type="date"></div><div><label>Vencimento</label><input id="kFv" type="date"></div></div><button class="p" id="kFs">Salvar fatura</button></div></div></div>
 <div class="toast" id="tt"></div>
 <script>
-const VERSAO='2026.12.19-1';
+const VERSAO='2026.12.19-2';
 const $=s=>document.querySelector(s),LS=localStorage,J=(k,d)=>{try{return JSON.parse(LS.getItem(k))??d}catch(e){return d}};
 const cfg=J('cfg',{}),demo=!cfg.url,DK=demo?'db_demo':'db';let db=J(DK,null),q=J('q',[]),tipo='despesa',manual=false;
 const pad=n=>String(n).padStart(2,'0'),hoje=()=>{const d=new Date();return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate())};
@@ -251,7 +251,13 @@ $('#vm').onclick=e=>{const b=e.target.closest('[data-vm]');if(b){VM=b.dataset.vm
 $('#lista').addEventListener('click',e=>{if(e.target.id==='fMore'){lim+=200;lista();return}const g=e.target.closest('.gch');if(g){gx[g.dataset.g]=!gx[g.dataset.g];lista()}});
 function status(t){$('#st').textContent=(demo?(LS.getItem('loc')?'dados locais · ':'demonstração · '):'')+(t||'')+(q.length?q.length+' pendente(s)':'')}
 async function api(m,b){const r=await fetch(m==='GET'?cfg.url+'?k='+encodeURIComponent(cfg.key):cfg.url,m==='GET'?{}:{method:'POST',body:JSON.stringify(Object.assign({k:cfg.key},b))});const j=await r.json();if(j.erro)throw new Error(j.erro);return j}
-async function sync(){if(demo)return status();try{if(q.length){await api('POST',{acao:'add',itens:q});q=[]}db=await api('GET');sv();gerar();status('sincronizado · ')}catch(e){status('offline · ')}lista();fillDl()}
+let syncing=false,lastS=0;const hhmm=()=>{const d=new Date();return pad(d.getHours())+':'+pad(d.getMinutes())};
+async function sync(man){if(demo){if(man)toast('Modo demonstração: nada para sincronizar');return status()}if(syncing)return;syncing=true;try{if(q.length){await api('POST',{acao:'add',itens:q});q=[]}db=await api('GET');sv();gerar();lastS=Date.now();status('sincronizado '+hhmm()+' · ');if(man===true)toast('Dados atualizados',1)}catch(e){status('offline · ');if(man===true)toast('Sem conexão com a planilha')}syncing=false;lista();fillDl();if($('#v-categorias').classList.contains('on'))catsUI()}
+const busyUI=()=>['#sh','#cs','#ks','#fsh','#dr'].some(s=>!$(s).hidden);
+async function autoSync(){if(demo||syncing||busyUI())return;await sync()}
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&Date.now()-lastS>15000)autoSync()});
+addEventListener('focus',()=>{if(Date.now()-lastS>15000)autoSync()});setInterval(()=>{if(document.visibilityState==='visible'&&Date.now()-lastS>120000)autoSync()},30000);
+$('#st').style.cursor='pointer';$('#st').onclick=()=>sync(true);
 const cents=s=>Math.round(parseFloat((s||'0').replace(/\./g,'').replace(',','.'))*100)||0;
 function prev(){const n=isCard()?Math.max(1,+$('#np').value||1):1,tv=cents($('#valor').value),b0=Math.floor(tv/n),r0=tv-b0*n;$('#lv').textContent=n>1?'Valor total (R$)':'Valor (R$)';$('#ph').textContent=n>1&&tv>0?n+'x: '+(r0?'1ª '+brl((b0+r0)/100)+' + '+(n-1)+'× '+brl(b0/100):n+'× '+brl(b0/100))+'. Se o banco cobrar diferente, ajuste a parcela depois.':''}
 $('#valor').oninput=prev;$('#np').oninput=prev;$('#conta').addEventListener('change',prev);
@@ -355,5 +361,5 @@ $('#ver').textContent='Versão do app: '+VERSAO;let ultV=0;
 async function chkV(man){if(!location.protocol.startsWith('http')){if(man)toast('Verificação indisponível ao abrir o arquivo direto');return}ultV=Date.now();try{const r=await fetch('version.json?'+Date.now(),{cache:'no-store'}),j=await r.json();if(j.versao&&j.versao!==VERSAO){$('#nvt').textContent='Nova versão disponível ('+j.versao+')';$('#nv').hidden=false}else if(man)toast('Você já está na versão mais recente',1)}catch(e){if(man)toast('Não foi possível verificar agora')}}
 async function atualizar(){try{const k=await caches.keys();await Promise.all(k.map(x=>caches.delete(x)));const rs=await navigator.serviceWorker.getRegistrations();await Promise.all(rs.map(r=>r.unregister()))}catch(e){}location.replace(location.pathname+'?u='+Date.now()+location.hash)}
 $('#nv').onclick=atualizar;$('#vchk').onclick=()=>chkV(true);setTimeout(()=>chkV(false),2500);document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&Date.now()-ultV>600000)chkV(false)});
-addEventListener('online',sync);
+addEventListener('online',()=>sync());
 </script></body></html>
