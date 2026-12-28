@@ -80,6 +80,7 @@ body.ol h1{color:#fff}body.ol .chip{color:#ffffffb3}body.ol #mb{background:#ffff
 .sdv{font:700 38px/1.15 Sora,system-ui,sans-serif;letter-spacing:-.02em;margin-top:4px}
 .sdc.hj .sdv{color:var(--gold)}.sdc .sdv.neg2{color:var(--bad)}
 .sdr{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));margin-top:12px;padding-top:12px;border-top:1px solid var(--ln)}
+.sdr.so{margin:0;padding:0;border:0}
 .sdr.um{grid-template-columns:1fr;margin:0;padding:0;border:0}
 .sdr>*{min-width:0;padding:0 8px;text-align:left}.sdr>*+*{border-left:1px solid var(--ln)}.sdr>:first-child{padding-left:0}.sdr>:last-child{padding-right:0}
 .sdr button{width:auto;margin:0;padding-top:0;padding-bottom:0;background:none;border-top:0;border-bottom:0;border-right:0;border-radius:0;color:inherit;font:inherit;cursor:pointer}.sdr button:first-child{border:0}
@@ -128,7 +129,7 @@ body.ol h1{color:#fff}body.ol .chip{color:#ffffffb3}body.ol #mb{background:#ffff
 <div class="card" id="kFc"><b>Faturas</b><div class="hint" style="margin:4px 0 8px">Toque em uma fatura para editar as datas. O fechamento só organiza as compras da fatura aberta: faturas antigas não são reorganizadas.</div><div id="kFl"></div><b style="display:block;margin-top:16px">Nova fatura ou ajuste</b><label>Mês da fatura</label><input id="kFm" type="month"><div class="row"><div><label>Fechamento</label><input id="kFf" type="date"></div><div><label>Vencimento</label><input id="kFv" type="date"></div></div><button class="p" id="kFs">Salvar fatura</button></div></div></div>
 <div class="toast" id="tt"></div>
 <script>
-const VERSAO='2026.12.28-1';
+const VERSAO='2026.12.28-2';
 const $=s=>document.querySelector(s),LS=localStorage,J=(k,d)=>{try{return JSON.parse(LS.getItem(k))??d}catch(e){return d}};
 const cfg=J('cfg',{}),demo=!cfg.url,DK=demo?'db_demo':'db';let db=J(DK,null),q=J('q',[]),tipo='despesa',manual=false;
 const pad=n=>String(n).padStart(2,'0'),hoje=()=>{const d=new Date();return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate())};
@@ -364,9 +365,9 @@ sv_=`<button type="button" id="pSb"><small>${fut?'Sobra prevista':'Sobra do mês
 so=msg=>el.innerHTML=`<div class="sd0">${msg}</div><div class="sdc"><div class="sdr um">${sv_}</div></div>`;
 if(!sOk())return so('Configure o saldo inicial da sua conta para ver os saldos. <button class="lkb" id="sdCfg">Configurar</button>');
 const mf=fluxoMap(),a=saldoAnt(pm,mf);if(a==null)return so(`Os saldos estão disponíveis a partir de ${rot(db.saldo_base+'-01')}.`);
-const fim=a+(mf[pm]||0),top=atual?saldoHoje(mf):fim,ico=d=>`<svg viewBox="0 0 24 24">${d}</svg>`,ok=ico('<circle cx="12" cy="12" r="9"/><path d="M8 12.5l3 3 5-6"/>'),cal=ico('<rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M9 3v4M15 3v4"/>'),
+const fim=a+(mf[pm]||0),top=atual?saldoHoje(mf):0,ico=d=>`<svg viewBox="0 0 24 24">${d}</svg>`,ok=ico('<circle cx="12" cy="12" r="9"/><path d="M8 12.5l3 3 5-6"/>'),cal=ico('<rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M9 3v4M15 3v4"/>'),
 col=(i,l,v)=>`<div><small>${i}${l}</small><b class="${cl(v)}">${brl(v)}</b></div>`;
-el.innerHTML=`<div class="sdc${atual?' hj':''}"><div class="sdt">${ok}${atual?'Saldo hoje':fut?'Previsão no fim do mês':'Saldo no fim do mês'}</div><div class="sdv ${cl(top)}">${brl(top)}</div><div class="sdr">${col(cal,fut?'Início previsto':'Início do mês',a)}${sv_}${col(ok,atual||fut?'Fim previsto':'Fim do mês',fim)}</div></div>`}
+el.innerHTML=`<div class="sdc${atual?' hj':''}">${atual?`<div class="sdt">${ok}Saldo hoje</div><div class="sdv ${cl(top)}">${brl(top)}</div>`:''}<div class="sdr${atual?'':' so'}">${col(cal,fut?'Início previsto':'Início do mês',a)}${sv_}${col(ok,atual||fut?'Fim previsto':'Fim do mês',fim)}</div></div>`}
 $('#pSd').onclick=e=>{if(e.target.id==='sdCfg')show('contas');else if(e.target.closest('#pSb'))abreSobra()};
 const rowV=v=>`<div class="it xr" data-fm="${v.fm}" data-i="${v.i}" style="cursor:pointer"><div class="av sm" style="--c:${cor(v.i)};box-shadow:inset 0 0 0 2px ${cor(v.i)}">💳</div><div class="bd"><div class="cat">Fatura ${v.i} ${rot(v.fm)}</div><div class="ds">Pagamento da fatura (vencimento)</div></div><div class="vr"><b class="vl neg">${brl(v.t)}</b></div></div>`;
 let pm=hoje().slice(0,7),pnm=+LS.getItem('mp')||6;const nm=(m,k)=>addM(m+'-01',k).slice(0,7),kf=v=>v>=1000?(v/1000).toFixed(1).replace('.',',')+'k':String(Math.round(v));
