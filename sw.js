@@ -1,23 +1,5 @@
-const V='2026.12.26-1', CACHE='financas-'+V;
-const ARQ=['./','index.html','manifest.webmanifest','icon-192.png','icon-512.png'];
-
-self.addEventListener('install',e=>{
-  self.skipWaiting();
-  e.waitUntil(caches.open(CACHE).then(c=>c.addAll(ARQ.map(u=>new Request(u,{cache:'reload'})))));
-});
-
-self.addEventListener('activate',e=>{
-  e.waitUntil(caches.keys()
-    .then(k=>Promise.all(k.filter(n=>n.startsWith('financas-')&&n!==CACHE).map(n=>caches.delete(n))))
-    .then(()=>self.clients.claim()));
-});
-
-// Rede primeiro; sem internet, usa a cópia guardada. A planilha (outro domínio) nunca é guardada.
-self.addEventListener('fetch',e=>{
-  const r=e.request,u=new URL(r.url);
-  if(r.method!=='GET'||u.origin!==location.origin||u.pathname.endsWith('version.json'))return;
-  e.respondWith(fetch(r).then(res=>{
-    if(res.ok){const copia=res.clone();e.waitUntil(caches.open(CACHE).then(c=>c.put(r,copia)))}
-    return res;
-  }).catch(()=>caches.match(r,{ignoreSearch:true}).then(m=>m||Response.error())));
-});
+const V='2026.12.28-1',C='fin-'+V,A=['./','./index.html','./manifest.webmanifest','./icon-192.png'];
+self.addEventListener('install',e=>{e.waitUntil(caches.open(C).then(c=>Promise.all(A.map(u=>c.add(new Request(u,{cache:'reload'}))))));self.skipWaiting()});
+self.addEventListener('activate',e=>e.waitUntil(caches.keys().then(k=>Promise.all(k.filter(x=>x!==C).map(x=>caches.delete(x)))).then(()=>self.clients.claim())));
+self.addEventListener('fetch',e=>{const u=new URL(e.request.url);if(e.request.method!=='GET'||u.origin!==location.origin||u.pathname.endsWith('version.json'))return;
+e.respondWith(caches.open(C).then(c=>c.match(e.request).then(m=>{const n=fetch(e.request).then(r=>{if(r.ok)c.put(e.request,r.clone());return r}).catch(()=>m);return m||n})))});
