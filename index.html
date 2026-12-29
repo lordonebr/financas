@@ -138,7 +138,7 @@ body.ol h1{color:#fff}body.ol .chip{color:#ffffffb3}body.ol #mb{background:#ffff
 <div class="card" id="kFc"><b>Faturas</b><div class="hint" style="margin:4px 0 8px">Toque em uma fatura para editar as datas. O fechamento só organiza as compras da fatura aberta: faturas antigas não são reorganizadas.</div><div id="kFl"></div><b style="display:block;margin-top:16px">Nova fatura ou ajuste</b><label>Mês da fatura</label><input id="kFm" type="month"><div class="row"><div><label>Fechamento</label><input id="kFf" type="date"></div><div><label>Vencimento</label><input id="kFv" type="date"></div></div><button class="p" id="kFs">Salvar fatura</button></div></div></div>
 <div class="toast" id="tt"></div>
 <script>
-const VERSAO='2026.12.28-7';
+const VERSAO='2026.12.28-8';
 const $=s=>document.querySelector(s),LS=localStorage,J=(k,d)=>{try{return JSON.parse(LS.getItem(k))??d}catch(e){return d}};
 const cfg=J('cfg',{}),demo=!cfg.url,DK=demo?'db_demo':'db';let db=J(DK,null),q=J('q',[]),tipo='despesa',manual=false;
 const pad=n=>String(n).padStart(2,'0'),hoje=()=>{const d=new Date();return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate())};
@@ -474,8 +474,8 @@ const gfR=v=>Math.round(v*100)/100,gfSoma=(l,m)=>gfR(l.reduce((s,x)=>s+gfV(x,m),
 const gfEsc=t=>String(t).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/"/g,'&quot;'),gfNome=(x,k)=>(k==='meio'?FL[x.meio]||x.meio:x[k])||'Não informado';
 function gfBase(){const ms=new Set(gfMs()),comp=G.med==='comp';return db.lanc.filter(x=>ms.has(gfM(x))&&(G.prev||x.pago!=='não')&&(comp?['receita','gasto','inv'].some(m=>gfV(x,m)):(!G.c||x.categoria===G.c)&&(!G.s||x.subcategoria===G.s)&&(!G.a||x.conta===G.a)&&gfV(x,G.med)))}
 function gfGrupos(l,por){const o={};l.forEach(x=>{const k=gfNome(x,por);(o[k]=o[k]||[]).push(x)});return Object.entries(o).map(([k,a])=>({k,a,v:gfSoma(a,G.med)})).sort((a,b)=>b.v-a.v)}
-function gfPizza(f,centro){const p=f.filter(x=>x.v>0),t=p.reduce((s,x)=>s+x.v,0);if(!t)return'';let a=0;const P=(r,g)=>(100+r*Math.sin(g))+' '+(100-r*Math.cos(g));
-return`<svg class="gf-pie" viewBox="0 0 200 200" role="img" aria-label="Gráfico de pizza">${p.map(x=>{const i=a,b=a+=Math.min(x.v/t*6.2832,6.2828),g=b-i>3.1416?1:0;return`<path data-g="${x.i}" fill="${x.cor}" d="M${P(95,i)}A95 95 0 ${g} 1 ${P(95,b)}L${P(58,b)}A58 58 0 ${g} 0 ${P(58,i)}Z"><title>${gfEsc(x.k)}: ${brl(x.v)}</title></path>`}).join('')}<text x="100" y="105">${brl(centro)}</text></svg>`}
+function gfPizza(f,centro,rot2){const p=f.filter(x=>x.v>0),t=p.reduce((s,x)=>s+x.v,0);if(!t)return'';let a=0;const P=(r,g)=>(100+r*Math.sin(g))+' '+(100-r*Math.cos(g));
+return`<svg class="gf-pie" viewBox="0 0 200 200" role="img" aria-label="Gráfico de pizza">${p.map(x=>{const i=a,b=a+=Math.min(x.v/t*6.2832,6.2828),g=b-i>3.1416?1:0;return`<path data-g="${x.i}" fill="${x.cor}" d="M${P(95,i)}A95 95 0 ${g} 1 ${P(95,b)}L${P(58,b)}A58 58 0 ${g} 0 ${P(58,i)}Z"><title>${gfEsc(x.k)}: ${brl(x.v)}</title></path>`}).join('')}${rot2?`<text x="100" y="90" style="font-size:11px;fill:var(--mut)">${rot2}</text>`:''}<text x="100" y="${rot2?110:105}">${brl(centro)}</text></svg>`}
 function gfCols(ms,pilhas){const mx=Math.max(1,...pilhas.flat().map(p=>p.reduce((s,q)=>s+Math.abs(q.v),0)));
 return`<div class="gf-cols">${ms.map((m,i)=>`<div class="gf-col${G.sel===i?' on':''}" data-g="${i}" title="${cap(mes(m+'-15'))}"><div class="gf-a">${pilhas[i].map(p=>{const t=p.reduce((s,q)=>s+q.v,0),h=p.reduce((s,q)=>s+Math.abs(q.v),0)/mx*85;return`<div class="gf-s">${p.map(q=>`<i style="--c:${q.cor};height:${Math.abs(q.v)/mx*85}%;opacity:${q.op||1}"></i>`).join('')}${pilhas[i].length<2&&t&&ms.length<=12?`<em style="bottom:${h}%">${t<0?'-':''}${kf(Math.abs(t))}</em>`:''}</div>`}).join('')}</div>${gfCurto(m)}<br>${m.slice(2,4)}</div>`).join('')}</div>`}
 let gfL=[];
@@ -491,9 +491,10 @@ const doMes=m=>base.filter(x=>gfM(x)===m);
 let h='',rows=[];
 if(comp){const R=gfSoma(base,'receita'),D=gfSoma(base,'gasto'),I=gfSoma(base,'inv'),S=gfR(R-D-I);
 h=`<div class="gf-tot">Sobra no período<b style="color:var(--${S<0?'bad':'ok'})">${brl(S)}</b>Receitas ${brl(R)}, gastos ${brl(D)}, investido ${brl(I)}</div>${tp}`;
-if(G.tipo==='pizza')h+=(S<0?'<div class="hint">Gastos e investimentos passaram das receitas. A pizza mostra para onde foi o dinheiro.</div>':'')+gfPizza([['Gastos',D,'#FF7A7F'],['Investido',I,'#8C86FF'],['Sobra',S,'#3DD68C']].map(([k,v,c])=>({k,v,cor:c,i:'x'})),R);
+if(G.tipo==='pizza')h+=(S<0?'<div class="hint">Gastos e investimentos passaram das receitas. A pizza mostra para onde foi o dinheiro.</div>':'')+gfPizza([['Gastos',D,'#FF7A7F'],['Investido',I,'#8C86FF'],['Sobra',S,'#3DD68C']].map(([k,v,c],i)=>({k,v,cor:c,i:i<2?i:'x'})),R,'Receitas');
 else h+=gfCols(ms,ms.map(m=>[[{v:gfSoma(doMes(m),'receita'),cor:'var(--ok)'}],[{v:gfSoma(doMes(m),'gasto'),cor:'var(--bad)'}]]))+'<div class="hint">Verde: receitas. Vermelho: gastos.</div>';
-rows=ms.map((m,i)=>{const a=doMes(m),v=gfR(gfSoma(a,'receita')-gfSoma(a,'gasto')-gfSoma(a,'inv'));return{i,k:cap(mes(m+'-15')),sub:'sobra',a,v,cor:v<0?'var(--bad)':'var(--ok)'}}).filter(r=>r.a.length).reverse()}
+rows=ms.map((m,i)=>{const a=doMes(m),v=gfR(gfSoma(a,'receita')-gfSoma(a,'gasto')-gfSoma(a,'inv'));return{i,k:cap(mes(m+'-15')),sub:'sobra',a,v,cor:v<0?'var(--bad)':'var(--ok)'}}).filter(r=>r.a.length).reverse();
+if(G.tipo==='pizza'){const t=D+I+Math.max(S,0);rows=[['Gastos',D,'#FF7A7F','gasto'],['Investido',I,'#8C86FF','inv'],[S<0?'Faltou':'Sobra',S,'#3DD68C']].map(([k,v,c,m],i)=>({i,k,v,cor:c,sub:v>0&&t&&!(S<0&&i===2)?Math.round(v/t*100)+'%':'',a:m?base.filter(x=>gfV(x,m)):[]}));h+='<div class="hint">A pizza mostra o destino das receitas. Toque em Gastos ou Investido para ver os lançamentos.</div>'}}
 else{const tot=gfSoma(base,G.med),com=ms.filter(m=>doMes(m).length).length;
 h=`<div class="gf-tot">${GMED[G.med]}${G.c?' em '+gfEsc(G.c)+(G.s?', '+gfEsc(G.s):''):''}<b>${brl(tot)}</b>${ms.length>1&&com?'Média de '+brl(tot/com)+' por mês com lançamentos':per}</div>`;
 if(porMes){const k=G.c?'subcategoria':'categoria',top=gfGrupos(base,k).slice(0,7).map(g=>g.k);
