@@ -140,7 +140,7 @@ body.ol h1{color:#fff}body.ol .chip{color:#ffffffb3}body.ol #mb{background:#ffff
 <div class="card" id="kFc"><b>Faturas</b><div class="hint" style="margin:4px 0 8px">Toque em uma fatura para editar as datas. O fechamento só organiza as compras da fatura aberta: faturas antigas não são reorganizadas.</div><div id="kFl"></div><b style="display:block;margin-top:16px">Nova fatura ou ajuste</b><label>Mês da fatura</label><input id="kFm" type="month"><div class="row"><div><label>Fechamento</label><input id="kFf" type="date"></div><div><label>Vencimento</label><input id="kFv" type="date"></div></div><button class="p" id="kFs">Salvar fatura</button></div></div></div>
 <div class="toast" id="tt"></div>
 <script>
-const VERSAO='2026.12.29-3';
+const VERSAO='2026.12.29-4';
 const $=s=>document.querySelector(s),LS=localStorage,J=(k,d)=>{try{return JSON.parse(LS.getItem(k))??d}catch(e){return d}};
 const cfg=J('cfg',{}),demo=!cfg.url,DK=demo?'db_demo':'db';let db=J(DK,null),q=J('q',[]),tipo='despesa',manual=false;
 const pad=n=>String(n).padStart(2,'0'),hoje=()=>{const d=new Date();return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate())};
@@ -505,16 +505,19 @@ async function atualizar(){try{const k=await caches.keys();await Promise.all(k.m
 $('#dg2').onclick=e=>{if(e.target.id==='dgv'){Object.assign(F,{x:'inc',f:'',q:'',m:'',t:'',c:'',s:'',a:'',p:''});show('lista')}};$('#nv').onclick=atualizar;$('#vchk').onclick=()=>chkV(true);setTimeout(()=>chkV(false),2500);document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&Date.now()-ultV>600000)chkV(false)});
 
 /* ===== Gráficos ===== */
-const gfPad=()=>({med:'gasto',por:'categoria',n:1,fim:hoje().slice(0,7),base:'fatura',prev:true,c:'',s:'',a:'',tipo:'pizza',div:false,sel:null,opc:false}),G=gfPad();
+const gfPad=()=>({med:'gasto',por:'categoria',n:1,fim:hoje().slice(0,7),base:'fatura',prev:true,c:'',s:'',a:'',p:'',tipo:'pizza',div:false,sel:null,opc:false}),G=gfPad();
 const GCOR=['#8C86FF','#3DD68C','#F2C45C','#FF7A7F','#4CC3F0','#F58BD0','#FF9F5A','#8A93A8'],GMED={gasto:'Gastos',receita:'Receitas',inv:'Investido',comp:'Receitas × Gastos'},GPOR={mes:'Mês',categoria:'Categoria',estabelecimento:'Lugar',pessoa:'Pessoa',conta:'Conta',meio:'Forma'};
 /* mesmas regras do Painel */
 const gfV=(x,m)=>{const v=+x.valor||0,cr=x.meio==='credito';return m==='gasto'?(x.tipo==='despesa'?v:x.tipo==='reembolso'&&cr?-v:0):m==='receita'?(x.tipo==='receita'||(x.tipo==='reembolso'&&!cr)?v:0):x.tipo==='aporte'?v:x.tipo==='resgate'?-v:0};
 const gfM=x=>((G.base==='fatura'&&x.fatura)||x.data||'').slice(0,7),gfMs=()=>{const n=G.n==='ano'?+G.fim.slice(5):G.n;return Array.from({length:n},(_,i)=>nm(G.fim,i-n+1))};
 const gfR=v=>Math.round(v*100)/100,gfSoma=(l,m)=>gfR(l.reduce((s,x)=>s+gfV(x,m),0)),gfCurto=m=>['jan','fev','mar','abr','mai','jun','jul','ago','set','out','nov','dez'][+m.slice(5)-1];
 const gfEsc=t=>String(t).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/"/g,'&quot;'),gfNome=(x,k)=>(k==='meio'?FL[x.meio]||x.meio:x[k])||'Não informado';
+const ehCartao=a=>a==='@cartoes'||db.contas.some(c=>c.nome===a&&c.tipo==='cartao');
+function gfConta(x){if(!G.a)return true;if(!(G.a==='@cartoes'?x.meio==='credito'||ehCartao(x.conta):x.conta===G.a))return false;
+return !G.p||!ehCartao(G.a)||(+x.total_parcelas>1)===(G.p==='sim')}
 function gfBase(){proj();const ms=new Set(gfMs()),comp=G.med==='comp',L=Lt(),alem=[];
 gfMs().filter(m=>m>LIM).forEach(m=>{const d=(+m.slice(0,4)-LIM.slice(0,4))*12+(+m.slice(5)-LIM.slice(5));L.filter(x=>gfM(x)===LIM).forEach(x=>alem.push(Object.assign({},x,{fatura:addM(x.fatura||x.data,d),data:addM(x.data,d),proj:true,pago:'não'})))});
-return L.concat(alem).filter(x=>ms.has(gfM(x))&&(G.prev||x.pago!=='não')&&(comp?['receita','gasto','inv'].some(m=>gfV(x,m)):(!G.c||x.categoria===G.c)&&(!G.s||x.subcategoria===G.s)&&(!G.a||x.conta===G.a)&&gfV(x,G.med)))}
+return L.concat(alem).filter(x=>ms.has(gfM(x))&&(G.prev||x.pago!=='não')&&(comp?['receita','gasto','inv'].some(m=>gfV(x,m)):(!G.c||x.categoria===G.c)&&(!G.s||x.subcategoria===G.s)&&gfConta(x)&&gfV(x,G.med)))}
 function gfGrupos(l,por){const o={};l.forEach(x=>{const k=gfNome(x,por);(o[k]=o[k]||[]).push(x)});return Object.entries(o).map(([k,a])=>({k,a,v:gfSoma(a,G.med)})).sort((a,b)=>b.v-a.v)}
 function gfPizza(f,centro,rot2){const p=f.filter(x=>x.v>0),t=p.reduce((s,x)=>s+x.v,0);if(!t)return'';let a=0;const P=(r,g)=>(100+r*Math.sin(g))+' '+(100-r*Math.cos(g));
 return`<svg class="gf-pie" viewBox="0 0 200 200" role="img" aria-label="Gráfico de pizza">${p.map(x=>{const i=a,b=a+=Math.min(x.v/t*6.2832,6.2828),g=b-i>3.1416?1:0;return`<path data-g="${x.i}" data-t="${gfEsc(x.k)}: ${brl(x.v)} (${Math.round(x.v/t*100)}%)" fill="${x.cor}" d="M${P(95,i)}A95 95 0 ${g} 1 ${P(95,b)}L${P(58,b)}A58 58 0 ${g} 0 ${P(58,i)}Z"></path>`}).join('')}${rot2?`<text x="100" y="90" style="font-size:11px;fill:var(--mut)">${rot2}</text>`:''}<text x="100" y="${rot2?110:105}">${brl(centro)}</text></svg>`}
@@ -529,7 +532,7 @@ const pl=(k,o,v)=>`<div class="pl">${o.map(([a,t])=>`<button data-k="${k}" data-
 sel=(k,t,o)=>`<select data-s="${k}" aria-label="${t}"><option value="">${t}</option>${[...new Set(o.filter(Boolean))].sort().map(v=>`<option${v===G[k]?' selected':''} value="${gfEsc(v)}">${gfEsc(v)}</option>`).join('')}</select>`;
 const per=ms.length>1?gfCurto(ms[0])+'/'+ms[0].slice(2,4)+' a '+gfCurto(G.fim)+'/'+G.fim.slice(2,4):cap(mes(G.fim+'-15'));
 $('#gfC').innerHTML=`<button data-limpar="1" class="gf-rs">↺ Limpar</button><div class="gf-l">Mostrar</div>${pl('med',Object.entries(GMED),G.med)}${comp?'':`<div class="gf-l">Separar por</div>${pl('por',Object.entries(GPOR),G.por)}`}<div class="gf-l">Período</div>${pl('n',[[1,'1 mês'],[3,'3'],[6,'6'],[12,'12 meses'],['ano','No ano']],G.n)}<div class="gf-nav"><button data-nav="-1" aria-label="Mês anterior">‹</button><b>${per}</b><button data-nav="1" aria-label="Próximo mês">›</button></div>${comp?'':`<div class="row" style="margin-top:10px">${sel('c','Toda categoria',db.lanc.filter(x=>gfV(x,G.med)).map(x=>x.categoria))}${G.c?sel('s','Toda subcategoria',db.lanc.filter(x=>x.categoria===G.c).map(x=>x.subcategoria)):''}</div>`}
-<details${G.opc?' open':''}><summary>Mais opções</summary>${comp?'':`<div style="margin-top:10px">${sel('a','Toda conta ou cartão',db.lanc.map(x=>x.conta))}</div>`}<div class="gf-l">Contar o mês</div>${pl('base',[['fatura','Da fatura'],['data','Da compra']],G.base)}<div class="gf-l">Previstos (ainda não pagos)</div>${pl('prev',[[true,'Incluir'],[false,'Ocultar']],G.prev)}</details>`;
+<details${G.opc?' open':''}><summary>Mais opções</summary>${comp?'':`<div style="margin-top:10px">${sel('a','Toda conta ou cartão',db.lanc.map(x=>x.conta)).replace('</option>',`</option><option value="@cartoes"${G.a==='@cartoes'?' selected':''}>Todos os cartões de crédito</option>`)}</div>${ehCartao(G.a)?`<div class="gf-l">Compras no cartão</div>${pl('p',[['','Todas'],['sim','Só parceladas'],['nao','Só não parceladas']],G.p)}`:''}`}<div class="gf-l">Contar o mês</div>${pl('base',[['fatura','Da fatura'],['data','Da compra']],G.base)}<div class="gf-l">Previstos (ainda não pagos)</div>${pl('prev',[[true,'Incluir'],[false,'Ocultar']],G.prev)}</details>`;
 $('#gfC details').ontoggle=e=>G.opc=e.target.open;
 const tp=pl('tipo',[['pizza','Pizza'],['barras','Barras']],G.tipo),vazio='<div class="hint">Nada encontrado nesse período. Troque o período ou os filtros.</div>';
 const doMes=m=>base.filter(x=>gfM(x)===m);
